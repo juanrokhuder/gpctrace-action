@@ -1,5 +1,5 @@
 name: GpcTrace check
-description: Records which trackers a page fires before consent, with Global Privacy Control and after Reject All, and fails the job above a chosen severity.
+description: Fail CI when trackers fire before consent, under Sec-GPC: 1, or after Reject All in real Chromium.
 author: Khuder Digital FZE LLC
 branding:
   icon: activity
