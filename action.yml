@@ -1,0 +1,68 @@
+name: GpcTrace check
+description: Records which trackers a page fires before consent, with Global Privacy Control and after Reject All, and fails the job above a chosen severity.
+author: Khuder Digital FZE LLC
+branding:
+  icon: activity
+  color: blue
+
+inputs:
+  url:
+    description: Page to scan.
+    required: true
+  fail-on:
+    description: Fail when a finding has at least this severity (low, medium, high, critical). "none" only reports.
+    default: medium
+  timeout-ms:
+    description: Time limit for loading the page, in milliseconds.
+    default: '30000'
+  fail-on-inconclusive:
+    description: Also fail when one of the three states could not be evaluated.
+    default: 'false'
+  allow-localhost:
+    description: Permit localhost targets, for a preview server started in the same job.
+    default: 'false'
+  version:
+    description: Version of the gpctrace npm package.
+    default: '0.1.1'
+
+outputs:
+  status:
+    description: clean, leaks_detected, inconclusive, or error when the scan could not run.
+    value: ${{ steps.check.outputs.status }}
+  severity:
+    description: Highest observed severity (none, low, medium, high, critical).
+    value: ${{ steps.check.outputs.severity }}
+  leak-count:
+    description: Number of observed tracker requests, cookies and storage keys, over all three states.
+    value: ${{ steps.check.outputs.leak-count }}
+  observation-score:
+    description: Amount and severity of observed tracker activity, 0 to 100.
+    value: ${{ steps.check.outputs.observation-score }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: '24'
+
+    - name: Install gpctrace and Chromium
+      shell: bash
+      env:
+        GPCTRACE_VERSION: ${{ inputs.version }}
+        GPCTRACE_HOME: ${{ runner.temp }}/gpctrace
+      run: |
+        npm install --prefix "$GPCTRACE_HOME" --no-audit --no-fund "gpctrace@$GPCTRACE_VERSION"
+        node "$GPCTRACE_HOME/node_modules/gpctrace/dist/bin.js" install --with-deps
+
+    - name: Scan
+      id: check
+      shell: bash
+      env:
+        GPCTRACE_BIN: ${{ runner.temp }}/gpctrace/node_modules/gpctrace/dist/bin.js
+        GPCTRACE_URL: ${{ inputs.url }}
+        GPCTRACE_FAIL_ON: ${{ inputs.fail-on }}
+        GPCTRACE_TIMEOUT_MS: ${{ inputs.timeout-ms }}
+        GPCTRACE_FAIL_ON_INCONCLUSIVE: ${{ inputs.fail-on-inconclusive }}
+        GPCTRACE_ALLOW_LOCALHOST: ${{ inputs.allow-localhost }}
+      run: node "$GITHUB_ACTION_PATH/scripts/github-action.mjs"
